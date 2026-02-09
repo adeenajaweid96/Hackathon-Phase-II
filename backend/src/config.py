@@ -34,6 +34,12 @@ class Settings(BaseSettings):
     HOST: str = "0.0.0.0"
     PORT: int = 8000
 
+    # Gemini AI Configuration (AI Chat Agent)
+    GEMINI_API_KEY: str
+    GEMINI_MODEL: str = "gemini-pro"
+    MAX_CONVERSATION_TOKENS: int = 6000
+    MAX_HISTORY_MESSAGES: int = 50
+
     @property
     def cors_origins(self) -> List[str]:
         """Parse ALLOWED_ORIGINS into a list."""

@@ -2,19 +2,19 @@
  * Todos Page
  *
  * Main page for displaying and managing todos.
- * Server Component wrapper that includes the TodoList and actions.
+ * Server Component wrapper that includes the new Dashboard.
  */
 
 import type { Metadata } from 'next';
-import { TodosPageClient } from './TodosPageClient';
+import { DashboardPage } from './DashboardPage';
 
 // ============================================================================
 // Metadata
 // ============================================================================
 
 export const metadata: Metadata = {
-  title: 'My Todos',
-  description: 'Manage your todos and stay organized',
+  title: 'My Tasks - Dashboard',
+  description: 'Manage your tasks and track your progress',
 };
 
 // ============================================================================
@@ -22,5 +22,5 @@ export const metadata: Metadata = {
 // ============================================================================
 
 export default function TodosPage() {
-  return <TodosPageClient />;
+  return <DashboardPage />;
 }

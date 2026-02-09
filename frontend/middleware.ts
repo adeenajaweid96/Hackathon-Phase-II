@@ -9,7 +9,7 @@ import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 
 // Routes that require authentication
-const protectedRoutes = ['/todos'];
+const protectedRoutes = ['/todos', '/chat'];
 
 // Routes that should redirect to /todos if authenticated
 const authRoutes = ['/signin', '/signup'];

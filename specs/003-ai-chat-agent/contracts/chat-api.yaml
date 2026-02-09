@@ -1,0 +1,235 @@
+openapi: 3.0.3
+info:
+  title: AI Chat Agent API
+  description: |
+    RESTful API for AI-powered chat interface that manages todos via natural language.
+
+    Features:
+    - Stateless request/response architecture
+    - JWT authentication required
+    - Conversation persistence with database-backed history
+    - Natural language intent recognition
+    - MCP tool integration for todo operations
+  version: 1.0.0
+  contact:
+    name: Todo AI Chatbot Team
+
+servers:
+  - url: http://localhost:8000
+    description: Local development server
+  - url: https://api.example.com
+    description: Production server
+
+tags:
+  - name: chat
+    description: Chat conversation endpoints
+
+security:
+  - BearerAuth: []
+
+paths:
+  /api/{user_id}/chat:
+    post:
+      tags:
+        - chat
+      summary: Send chat message
+      description: |
+        Send a natural language message to the AI agent and receive a response.
+
+        Flow:
+        1. Verify JWT token and extract user_id
+        2. Validate user_id in path matches token user_id
+        3. Load or create conversation
+        4. Load conversation history from database
+        5. Invoke OpenAI agent with full context
+        6. Agent executes MCP tools as needed
+        7. Persist user message and assistant response
+        8. Return assistant response with conversation_id
+
+        Performance target: <3 seconds for 95% of requests
+      operationId: sendChatMessage
+      parameters:
+        - name: user_id
+          in: path
+          required: true
+          description: User ID (must match JWT token user_id)
+          schema:
+            type: string
+            format: uuid
+          example: "550e8400-e29b-41d4-a716-446655440000"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChatRequest'
+            examples:
+              newConversation:
+                summary: Start new conversation
+                value:
+                  message: "Hello! Can you help me manage my tasks?"
+              continueConversation:
+                summary: Continue existing conversation
+                value:
+                  message: "add buy milk"
+                  conversation_id: "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+              todoOperation:
+                summary: Natural language todo command
+                value:
+                  message: "show my tasks"
+                  conversation_id: "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+      responses:
+        '200':
+          description: Successful response with assistant message
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ChatResponse'
+              examples:
+                greeting:
+                  summary: Greeting response
+                  value:
+                    conversation_id: "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+                    message: "Hello! I'm here to help you manage your todo list. You can ask me to add tasks, show your tasks, mark them as done, or delete them. What would you like to do?"
+                    timestamp: "2026-02-09T10:30:00Z"
+                todoAdded:
+                  summary: Todo creation confirmation
+                  value:
+                    conversation_id: "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+                    message: "I've added 'buy milk' to your todo list."
+                    timestamp: "2026-02-09T10:31:00Z"
+                todoList:
+                  summary: Todo list response
+                  value:
+                    conversation_id: "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+                    message: "Here are your tasks:\n1. Buy milk (not started)\n2. Call dentist (in progress)\n3. Finish report (not started)"
+                    timestamp: "2026-02-09T10:32:00Z"
+        '401':
+          description: Unauthorized - Invalid or missing JWT token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Invalid or missing authentication token"
+        '403':
+          description: Forbidden - User ID mismatch
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "User ID mismatch - you can only access your own conversations"
+        '404':
+          description: Not Found - Conversation does not exist or does not belong to user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "Conversation not found or does not belong to you"
+        '500':
+          description: Internal Server Error - OpenAI API failure or database error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                detail: "I'm having trouble processing your request right now. Please try again in a moment."
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        JWT token obtained from /api/auth/signin or /api/auth/signup endpoints.
+        Include in Authorization header as: Bearer <token>
+
+  schemas:
+    ChatRequest:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          minLength: 1
+          maxLength: 10000
+          description: User's natural language message
+          example: "add buy milk"
+        conversation_id:
+          type: string
+          format: uuid
+          nullable: true
+          description: |
+            Existing conversation ID to continue conversation.
+            Omit to start a new conversation.
+          example: "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+
+    ChatResponse:
+      type: object
+      required:
+        - conversation_id
+        - message
+        - timestamp
+      properties:
+        conversation_id:
+          type: string
+          format: uuid
+          description: Conversation ID (new or existing)
+          example: "7c9e6679-7425-40de-944b-e07fc1f90ae7"
+        message:
+          type: string
+          description: Assistant's response message
+          example: "I've added 'buy milk' to your todo list."
+        timestamp:
+          type: string
+          format: date-time
+          description: When the response was generated (ISO 8601)
+          example: "2026-02-09T10:30:00Z"
+
+    ErrorResponse:
+      type: object
+      required:
+        - detail
+      properties:
+        detail:
+          type: string
+          description: Human-readable error message
+          example: "Invalid or missing authentication token"
+
+  examples:
+    naturalLanguageCommands:
+      summary: Natural language command variations
+      description: |
+        The AI agent recognizes various phrasings for todo operations:
+
+        **Add Todo:**
+        - "add buy milk"
+        - "create a task to call dentist"
+        - "new item: finish report"
+        - "remind me to buy groceries"
+
+        **List Todos:**
+        - "show my tasks"
+        - "list todos"
+        - "what do I need to do"
+        - "what's on my list"
+
+        **Complete Todo:**
+        - "mark buy milk as done"
+        - "complete the first task"
+        - "I finished buy milk"
+        - "check off buy milk"
+
+        **Update Todo:**
+        - "change buy milk to buy almond milk"
+        - "update the first task"
+        - "edit buy milk"
+
+        **Delete Todo:**
+        - "delete buy milk"
+        - "remove the first task"
+        - "cancel buy milk"

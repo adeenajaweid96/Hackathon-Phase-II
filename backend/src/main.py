@@ -72,3 +72,7 @@ app.include_router(auth_router)
 # Register todo routes
 from src.api.todos import router as todos_router
 app.include_router(todos_router)
+
+# Register chat routes
+from src.api.chat import router as chat_router
+app.include_router(chat_router)
