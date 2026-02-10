@@ -139,7 +139,7 @@ class ChatService:
 
             history = [
                 {
-                    "role": msg.role.value,
+                    "role": msg.role,
                     "content": msg.content,
                     "timestamp": msg.timestamp
                 }
@@ -185,7 +185,7 @@ class ChatService:
             # Create user message
             user_msg = Message(
                 conversation_id=conversation_id,
-                role=MessageRole.USER,
+                role=MessageRole.USER.value,
                 content=user_message,
                 timestamp=now
             )
@@ -193,7 +193,7 @@ class ChatService:
             # Create assistant message
             assistant_msg = Message(
                 conversation_id=conversation_id,
-                role=MessageRole.ASSISTANT,
+                role=MessageRole.ASSISTANT.value,
                 content=assistant_message,
                 timestamp=now
             )
@@ -450,7 +450,7 @@ class ChatService:
                 MessageResponse(
                     id=msg.id,
                     conversation_id=msg.conversation_id,
-                    role=msg.role.value,
+                    role=msg.role,
                     content=msg.content,
                     timestamp=msg.timestamp
                 )

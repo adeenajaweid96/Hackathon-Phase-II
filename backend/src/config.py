@@ -28,11 +28,11 @@ class Settings(BaseSettings):
     # Application Configuration
     APP_NAME: str = "Todo Backend API"
     DEBUG: bool = False
-    ALLOWED_ORIGINS: str = "http://localhost:3000,http://localhost:8000"
+    ALLOWED_ORIGINS: str = "http://localhost:3000,http://localhost:8001"
 
     # Server Configuration
     HOST: str = "0.0.0.0"
-    PORT: int = 8000
+    PORT: int = 8001
 
     # Gemini AI Configuration (AI Chat Agent)
     GEMINI_API_KEY: str

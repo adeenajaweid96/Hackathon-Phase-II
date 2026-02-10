@@ -31,6 +31,12 @@ router = APIRouter(
 )
 
 
+@router.options("/{user_id}/chat")
+async def chat_options(user_id: str):
+    """Handle CORS preflight for chat endpoint."""
+    return {}
+
+
 @router.post("/{user_id}/chat", response_model=ChatResponse)
 async def send_chat_message(
     user_id: str,

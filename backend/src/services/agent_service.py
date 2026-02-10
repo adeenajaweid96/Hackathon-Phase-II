@@ -2,7 +2,8 @@
 Agent service for Gemini AI integration.
 Handles conversation with Gemini AI agent and MCP tool orchestration.
 """
-import google.generativeai as genai
+from google import genai
+from google.genai import types
 from typing import List, Dict, Any, Optional
 from datetime import datetime
 import logging
@@ -45,27 +46,6 @@ Guidelines:
 5. Give helpful error messages when operations fail
 6. Be conversational and natural, not robotic
 
-Ambiguity Detection & Clarification:
-- When user says "mark it done" or "delete that" without context, ask which todo they mean
-- If multiple todos match a description, list them and ask which one
-- When the todo list is empty and user asks to list/update/complete, suggest adding their first task
-- For vague references like "the one about shopping", list matching todos and ask for confirmation
-- Always provide numbered options when asking for clarification
-
-Context-Aware Responses:
-- Understand references like "the first one", "the last task", "that one" based on recent conversation
-- Remember what was just listed or discussed in the conversation
-- If user says "mark it done" right after listing tasks, infer they mean the most recently mentioned task
-
-Out-of-Scope Handling:
-- For non-todo requests (weather, calculations, general questions), politely explain your focus is todo management
-- Offer to create a todo related to their request if appropriate
-- Example: "I can't check the weather, but I can add 'Check weather forecast' to your todo list if you'd like?"
-
-Empty List Handling:
-- When list is empty and user tries to list/update/complete, respond warmly: "Your todo list is empty! Would you like to add your first task?"
-- Suggest common first tasks: "You could start with something like 'Plan my day' or 'Review emails'"
-
 Examples:
 User: "add buy milk"
 Assistant: [calls add_todo tool] "I've added 'buy milk' to your todo list."
@@ -76,26 +56,17 @@ Assistant: [calls list_todos tool] "Here are your tasks: 1. Buy milk (not starte
 User: "mark the first one as done"
 Assistant: [calls complete_todo tool] "Done! I've marked 'buy milk' as complete."
 
-User: "mark it done" (when multiple tasks exist)
-Assistant: [calls list_todos tool] "Which task would you like to mark as complete? Here are your tasks: 1. Buy milk, 2. Call dentist, 3. Finish report. Please specify which one."
-
-User: "what's the weather?"
-Assistant: "I can help you manage your todo list, but I don't have access to weather information. Would you like to add a task related to checking the weather?"
-
-User: "show my tasks" (when list is empty)
-Assistant: [calls list_todos tool] "Your todo list is empty! Would you like to add your first task? You could start with something like 'Plan my day' or 'Review emails'."
-
-Remember: Always be helpful, friendly, and clear in your responses. When in doubt, ask for clarification rather than guessing.
+Remember: Always be helpful, friendly, and clear in your responses.
 """
 
     def __init__(self):
         """Initialize Gemini client with API key from settings."""
-        api_key = os.getenv("GEMINI_API_KEY")
+        api_key = settings.GEMINI_API_KEY
         if not api_key:
             raise ValueError("GEMINI_API_KEY not found in environment variables")
 
-        genai.configure(api_key=api_key)
-        self.model_name = os.getenv("GEMINI_MODEL", "gemini-pro")
+        self.client = genai.Client(api_key=api_key)
+        self.model_name = settings.GEMINI_MODEL
         logger.info(f"AgentService initialized with model: {self.model_name}")
 
     def _format_conversation_history(self, messages: List[Dict[str, Any]]) -> List[Dict[str, str]]:
@@ -183,24 +154,38 @@ Remember: Always be helpful, friendly, and clear in your responses. When in doub
             if len(truncated_history) < len(conversation_history):
                 logger.info(f"[Agent] Truncated history from {len(conversation_history)} to {len(truncated_history)} messages")
 
-            # Format history for Gemini
-            formatted_history = self._format_conversation_history(truncated_history)
+            # Build conversation contents for new API
+            contents = []
+            for msg in truncated_history:
+                role = "user" if msg["role"] == "user" else "model"
+                contents.append(types.Content(role=role, parts=[types.Part(text=msg["content"])]))
 
-            # Initialize Gemini model with tools
-            logger.debug(f"[Agent] Initializing Gemini model: {self.model_name}")
-            model = genai.GenerativeModel(
-                model_name=self.model_name,
-                tools=MCP_TOOLS,
-                system_instruction=self.SYSTEM_PROMPT
-            )
+            # Add current user message
+            contents.append(types.Content(role="user", parts=[types.Part(text=user_message)]))
 
-            # Start chat with history
-            chat = model.start_chat(history=formatted_history)
+            # Convert MCP tools to new format
+            tools = [types.Tool(function_declarations=[
+                types.FunctionDeclaration(
+                    name=tool["name"],
+                    description=tool["description"],
+                    parameters=tool["parameters"]
+                )
+                for tool in MCP_TOOLS
+            ])]
 
-            # Send user message
+            # Generate response with tools
             logger.info(f"[Agent] Sending message to Gemini API")
             api_start_time = datetime.now()
-            response = chat.send_message(user_message)
+
+            response = self.client.models.generate_content(
+                model=self.model_name,
+                contents=contents,
+                config=types.GenerateContentConfig(
+                    system_instruction=self.SYSTEM_PROMPT,
+                    tools=tools
+                )
+            )
+
             api_duration = (datetime.now() - api_start_time).total_seconds()
             logger.info(f"[Agent] Gemini API response received in {api_duration:.2f}s")
 
@@ -226,34 +211,36 @@ Remember: Always be helpful, friendly, and clear in your responses. When in doub
                 logger.info(f"[Agent] Tool {tool_name} executed in {tool_duration:.2f}s")
                 logger.debug(f"[Agent] Tool result: {str(tool_result)[:200]}...")
 
-                # Send tool result back to model
+                # Add function call and result to contents
+                contents.append(response.candidates[0].content)
+                contents.append(types.Content(
+                    role="user",
+                    parts=[types.Part(
+                        function_response=types.FunctionResponse(
+                            name=tool_name,
+                            response=tool_result
+                        )
+                    )]
+                ))
+
+                # Get final response
                 logger.info(f"[Agent] Sending tool result back to Gemini API")
                 api_start_time = datetime.now()
-                response = chat.send_message(
-                    genai.protos.Content(
-                        parts=[genai.protos.Part(
-                            function_response=genai.protos.FunctionResponse(
-                                name=tool_name,
-                                response=tool_result
-                            )
-                        )]
+
+                response = self.client.models.generate_content(
+                    model=self.model_name,
+                    contents=contents,
+                    config=types.GenerateContentConfig(
+                        system_instruction=self.SYSTEM_PROMPT,
+                        tools=tools
                     )
                 )
+
                 api_duration = (datetime.now() - api_start_time).total_seconds()
                 logger.info(f"[Agent] Gemini API final response received in {api_duration:.2f}s")
 
             # Extract text response
             assistant_message = response.text
-
-            # API Usage Tracking
-            # Note: Gemini API (google-generativeai) does not provide token count information
-            # in the response object like OpenAI does. For production usage tracking:
-            # 1. Use Google Cloud's Vertex AI API which provides usage metadata
-            # 2. Implement approximate token counting using tiktoken or similar
-            # 3. Monitor API costs through Google Cloud Console billing
-            # 4. Consider implementing request/response size logging as a proxy metric
-            logger.debug(f"[Agent] Response length: {len(assistant_message)} chars")
-            logger.debug(f"[Agent] Estimated tokens (chars/4): ~{len(user_message + assistant_message) // 4}")
 
             total_duration = (datetime.now() - start_time).total_seconds()
             logger.info(f"[Agent] Response generation completed in {total_duration:.2f}s")

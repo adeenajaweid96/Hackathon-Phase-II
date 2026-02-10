@@ -14,6 +14,9 @@ class MessageRole(str, Enum):
     USER = "user"
     ASSISTANT = "assistant"
 
+    def __str__(self):
+        return self.value
+
 
 class Message(SQLModel, table=True):
     """
@@ -30,7 +33,7 @@ class Message(SQLModel, table=True):
 
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     conversation_id: uuid.UUID = Field(foreign_key="conversations.id", nullable=False, index=True)
-    role: MessageRole = Field(nullable=False)
+    role: str = Field(nullable=False)
     content: str = Field(min_length=1, max_length=10000, nullable=False)
     timestamp: datetime = Field(default_factory=datetime.utcnow, nullable=False)
 
