@@ -44,8 +44,8 @@ class Todo(SQLModel, table=True):
     priority: str = Field(default="medium", max_length=20)
     status: str = Field(default="not_started", max_length=20)
     user_id: str = Field(max_length=255, index=True)
-    created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
-    updated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+    created_at: datetime = Field(default_factory=datetime.utcnow)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
 
 
 # Pydantic Models for API

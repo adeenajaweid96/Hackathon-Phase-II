@@ -56,7 +56,7 @@ export function EditTodoModal({ isOpen, todo, onClose }: EditTodoModalProps) {
       setIsSubmitting(true);
       await updateTodo.mutateAsync({
         id: todo.id,
-        ...data,
+        data: data,
       });
       onClose();
     } catch (error) {

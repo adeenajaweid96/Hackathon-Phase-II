@@ -87,8 +87,8 @@ class TodoService:
             priority=todo_data.priority or "medium",
             status=todo_data.status or "not_started",
             user_id=user_id,
-            created_at=datetime.now(timezone.utc),
-            updated_at=datetime.now(timezone.utc)
+            created_at=datetime.utcnow(),
+            updated_at=datetime.utcnow()
         )
         session.add(todo)
         await session.commit()
@@ -119,7 +119,7 @@ class TodoService:
             return None
 
         todo.completed = completed
-        todo.updated_at = datetime.now(timezone.utc)
+        todo.updated_at = datetime.utcnow()
         session.add(todo)
         await session.commit()
         await session.refresh(todo)
@@ -158,7 +158,7 @@ class TodoService:
         if todo_data.status is not None:
             todo.status = todo_data.status
 
-        todo.updated_at = datetime.now(timezone.utc)
+        todo.updated_at = datetime.utcnow()
         session.add(todo)
         await session.commit()
         await session.refresh(todo)

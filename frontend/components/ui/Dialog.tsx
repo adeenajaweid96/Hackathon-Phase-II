@@ -55,7 +55,7 @@ export function Dialog({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby={title ? 'dialog-title' : undefined}
@@ -69,15 +69,15 @@ export function Dialog({
       />
 
       {/* Dialog content */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full max-h-[90vh] overflow-y-auto">
+      <div className="relative bg-white rounded-t-2xl sm:rounded-lg shadow-xl w-full sm:max-w-md sm:w-full max-h-[90vh] overflow-y-auto">
         {/* Header */}
         {(title || showCloseButton) && (
-          <div className="flex items-start justify-between p-6 pb-4">
+          <div className="flex items-start justify-between p-4 sm:p-6 pb-3 sm:pb-4 border-b sm:border-b-0">
             <div className="flex-1">
               {title && (
                 <h2
                   id="dialog-title"
-                  className="text-xl font-semibold text-gray-900"
+                  className="text-lg sm:text-xl font-semibold text-gray-900"
                 >
                   {title}
                 </h2>
@@ -94,7 +94,7 @@ export function Dialog({
             {showCloseButton && (
               <button
                 onClick={onClose}
-                className="ml-4 text-gray-400 hover:text-gray-600 transition-colors"
+                className="ml-4 text-gray-400 hover:text-gray-600 transition-colors flex-shrink-0"
                 aria-label="Close dialog"
               >
                 <svg
@@ -116,7 +116,7 @@ export function Dialog({
         )}
 
         {/* Body */}
-        <div className="px-6 pb-6">{children}</div>
+        <div className="px-4 sm:px-6 pb-4 sm:pb-6">{children}</div>
       </div>
     </div>
   );
